@@ -1,0 +1,612 @@
+{% extends 'retail_analytics/base.html' %}
+{% block title %}Dashboard — SmartRetail Analytics{% endblock %}
+{% block page_title %}
+  Analytics Dashboard
+  {% if active_dataset %}
+    <span style="font-size:.75rem;color:var(--text-muted);font-family:'DM Sans';font-weight:400;margin-left:10px;">
+      {{ active_dataset.name }} · {{ active_dataset.row_count|default:"0" }} rows
+    </span>
+  {% endif %}
+{% endblock %}
+
+{% block topbar_actions %}
+{% if active_dataset %}
+<a href="{% url 'export_csv' active_dataset.id %}" class="btn-outline-subtle btn" title="Export CSV">
+  <i class="bi bi-file-earmark-spreadsheet me-1"></i>CSV
+</a>
+<a href="{% url 'export_pdf' active_dataset.id %}" class="btn-outline-subtle btn" title="Export PDF">
+  <i class="bi bi-file-earmark-pdf me-1"></i>PDF
+</a>
+{% endif %}
+<a href="{% url 'upload' %}" class="btn-accent btn">
+  <i class="bi bi-plus-lg me-1"></i>Upload Data
+</a>
+{% endblock %}
+
+{% block extra_head %}
+<style>
+  /* ── DATASET SWITCHER ── */
+  .dataset-switcher {
+    display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 24px;
+  }
+  .dataset-pill {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 50px; padding: 6px 16px;
+    font-size: .78rem; color: var(--text-muted);
+    text-decoration: none; transition: var(--transition);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .dataset-pill.active,
+  .dataset-pill:hover {
+    border-color: var(--accent-cyan); color: var(--accent-cyan);
+    background: rgba(0,229,255,.06);
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-green); }
+
+  /* ── FILTER BAR ── */
+  .filter-bar {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    margin-bottom: 24px;
+    display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end;
+  }
+  .filter-bar .filter-group { flex: 1; min-width: 160px; }
+
+  /* ── GRID LAYOUT ── */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .chart-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .chart-grid-3 { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .chart-grid-equal { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+
+  @media (max-width: 992px) {
+    .chart-grid-2, .chart-grid-3, .chart-grid-equal { grid-template-columns: 1fr; }
+  }
+
+  /* ── EMPTY STATE ── */
+  .empty-state {
+    text-align: center; padding: 80px 40px;
+    background: var(--bg-card); border: 1px dashed rgba(0,229,255,.2);
+    border-radius: 20px;
+  }
+  .empty-state i { font-size: 4rem; color: rgba(0,229,255,.25); margin-bottom: 20px; }
+  .empty-state h3 { font-family:'Syne',sans-serif; font-size: 1.4rem; margin-bottom: 10px; }
+  .empty-state p  { color: var(--text-muted); max-width: 400px; margin: 0 auto 24px; font-size: .9rem; }
+
+  /* ── ML SECTION ── */
+  .ml-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: linear-gradient(135deg, rgba(192,132,252,.15), rgba(0,229,255,.1));
+    border: 1px solid rgba(192,132,252,.25);
+    border-radius: 50px; padding: 4px 14px;
+    font-size: .72rem; color: var(--accent-purple); font-weight: 700;
+    text-transform: uppercase; letter-spacing: .5px;
+    margin-bottom: 14px;
+  }
+
+  /* ── FORECAST CARD ── */
+  .forecast-stat {
+    text-align: center;
+    padding: 14px;
+    background: rgba(255,255,255,.03);
+    border-radius: 10px;
+  }
+  .forecast-stat .val { font-family:'Syne',sans-serif; font-size: 1.3rem; font-weight: 800; }
+  .forecast-stat .lbl { font-size: .7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .5px; margin-top: 3px; }
+
+  /* ── SEGMENT TABLE ── */
+  .seg-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,.04); }
+  .seg-row:last-child { border-bottom: none; }
+  .seg-bar-wrap { flex: 1; margin: 0 14px; height: 5px; background: rgba(255,255,255,.06); border-radius: 5px; overflow: hidden; }
+  .seg-bar { height: 100%; border-radius: 5px; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+{% if no_data %}
+<!-- ── EMPTY STATE ── -->
+<div class="empty-state">
+  <i class="bi bi-database-add"></i>
+  <h3>No Datasets Yet</h3>
+  <p>Upload a retail CSV dataset to start analysing sales trends, customer segments, and ML-powered forecasts.</p>
+  <a href="{% url 'upload' %}" class="btn-accent btn">
+    <i class="bi bi-cloud-arrow-up me-2"></i>Upload Your First Dataset
+  </a>
+</div>
+
+{% else %}
+
+<!-- ── DATASET SWITCHER ── -->
+{% if datasets|length > 1 %}
+<div class="dataset-switcher">
+  <span style="font-size:.78rem;color:var(--text-muted);align-self:center;">Dataset:</span>
+  {% for ds in datasets %}
+  <a href="?dataset_id={{ ds.id }}" class="dataset-pill {% if ds == active_dataset %}active{% endif %}">
+    <span class="dot" style="{% if ds != active_dataset %}background:var(--text-muted);{% endif %}"></span>
+    {{ ds.name }}
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- ── FILTER BAR ── -->
+<form method="get" id="filter-form">
+  {% if active_dataset %}<input type="hidden" name="dataset_id" value="{{ active_dataset.id }}">{% endif %}
+  <div class="filter-bar">
+    <div class="filter-group">
+      <label class="form-label">Start Date</label>
+      {{ filter_form.start_date }}
+    </div>
+    <div class="filter-group">
+      <label class="form-label">End Date</label>
+      {{ filter_form.end_date }}
+    </div>
+    <div class="filter-group">
+      <label class="form-label">Region</label>
+      {{ filter_form.region }}
+    </div>
+    <div class="filter-group">
+      <label class="form-label">Category</label>
+      {{ filter_form.category }}
+    </div>
+    <div>
+      <button type="submit" class="btn btn-accent">
+        <i class="bi bi-funnel-fill me-1"></i>Apply
+      </button>
+      <a href="?dataset_id={{ active_dataset.id }}" class="btn btn-outline-subtle ms-2">Reset</a>
+    </div>
+  </div>
+</form>
+
+<!-- ── KPI CARDS ── -->
+<div class="kpi-grid">
+  <div class="kpi-card" style="--kpi-accent:var(--accent-cyan)">
+    <i class="bi bi-currency-dollar kpi-icon"></i>
+    <div class="kpi-label">Total Sales</div>
+    <div class="kpi-value">${{ metrics.total_sales|floatformat:0 }}</div>
+    <div class="kpi-change"><i class="bi bi-graph-up-arrow me-1"></i>Revenue</div>
+  </div>
+  <div class="kpi-card" style="--kpi-accent:var(--accent-green)">
+    <i class="bi bi-graph-up kpi-icon"></i>
+    <div class="kpi-label">Total Profit</div>
+    <div class="kpi-value">${{ metrics.total_profit|floatformat:0 }}</div>
+    <div class="kpi-change">{{ metrics.profit_margin }}% margin</div>
+  </div>
+  <div class="kpi-card" style="--kpi-accent:var(--accent-gold)">
+    <i class="bi bi-bag-check kpi-icon"></i>
+    <div class="kpi-label">Total Orders</div>
+    <div class="kpi-value">{{ metrics.total_orders }}</div>
+    <div class="kpi-change">Unique transactions</div>
+  </div>
+  <div class="kpi-card" style="--kpi-accent:var(--accent-purple)">
+    <i class="bi bi-people kpi-icon"></i>
+    <div class="kpi-label">Customers</div>
+    <div class="kpi-value">{{ metrics.total_customers }}</div>
+    <div class="kpi-change">Unique customers</div>
+  </div>
+  <div class="kpi-card" style="--kpi-accent:#ff9a3c">
+    <i class="bi bi-receipt kpi-icon"></i>
+    <div class="kpi-label">Avg Order Value</div>
+    <div class="kpi-value">${{ metrics.avg_order_value|floatformat:0 }}</div>
+    <div class="kpi-change">Per transaction</div>
+  </div>
+</div>
+
+<!-- ── AUTO INSIGHTS ── -->
+{% if insights %}
+<div id="insights-section" style="margin-bottom:24px;">
+  <div class="d-flex align-items-center gap-2 mb-3">
+    <i class="bi bi-lightbulb-fill" style="color:var(--accent-gold)"></i>
+    <span style="font-family:'Syne',sans-serif;font-weight:700;font-size:.95rem;">Auto-Generated Insights</span>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;">
+    {% for insight in insights %}
+    <div class="insight-pill">
+      <i class="bi bi-arrow-right-circle-fill"></i>
+      {{ insight }}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- ── SALES TREND + CATEGORY PIE ── -->
+<div class="chart-grid-3">
+  <div class="card-glass">
+    <div class="chart-header">
+      <div>
+        <div class="chart-title">Monthly Sales & Profit Trend</div>
+        <div class="chart-subtitle">Revenue over time</div>
+      </div>
+    </div>
+    <canvas id="trendChart" height="110"></canvas>
+  </div>
+  <div class="card-glass">
+    <div class="chart-header">
+      <div>
+        <div class="chart-title">Sales by Category</div>
+        <div class="chart-subtitle">Distribution breakdown</div>
+      </div>
+    </div>
+    <canvas id="catChart" height="160"></canvas>
+  </div>
+</div>
+
+<!-- ── TOP PRODUCTS + REGION ── -->
+<div class="chart-grid-2">
+  <div class="card-glass">
+    <div class="chart-header">
+      <div>
+        <div class="chart-title">Top 10 Products</div>
+        <div class="chart-subtitle">By total sales</div>
+      </div>
+    </div>
+    <canvas id="prodChart" height="180"></canvas>
+  </div>
+  <div class="card-glass">
+    <div class="chart-header">
+      <div>
+        <div class="chart-title">Sales by Region</div>
+        <div class="chart-subtitle">Geographic performance</div>
+      </div>
+    </div>
+    <canvas id="regionChart" height="180"></canvas>
+  </div>
+</div>
+
+<!-- ── ML SECTION ── -->
+<div id="ml-section">
+  <div class="mb-3">
+    <div class="ml-badge"><i class="bi bi-cpu-fill"></i> Machine Learning Predictions</div>
+  </div>
+
+  <div class="chart-grid-2">
+
+    <!-- SALES FORECAST -->
+    <div class="card-glass">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">6-Month Sales Forecast</div>
+          <div class="chart-subtitle">Linear Regression model</div>
+        </div>
+        {% if forecast_metrics %}
+        <div>
+          <span class="ml-metric"><i class="bi bi-bullseye"></i> R² {{ forecast_metrics.r2 }}</span>
+        </div>
+        {% endif %}
+      </div>
+
+      {% if forecast_metrics %}
+      <div class="row g-2 mb-3">
+        <div class="col-4">
+          <div class="forecast-stat">
+            <div class="val" style="color:var(--accent-cyan)">{{ forecast_metrics.r2 }}</div>
+            <div class="lbl">R² Score</div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="forecast-stat">
+            <div class="val" style="color:var(--accent-gold)">${{ forecast_metrics.mae|floatformat:0 }}</div>
+            <div class="lbl">MAE</div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="forecast-stat">
+            <div class="val" style="color:var(--accent-green)">6 mo</div>
+            <div class="lbl">Horizon</div>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+      <canvas id="forecastChart" height="140"></canvas>
+    </div>
+
+    <!-- CUSTOMER SEGMENTATION -->
+    <div class="card-glass">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Customer Segmentation</div>
+          <div class="chart-subtitle">K-Means RFM clustering</div>
+        </div>
+        <span class="ml-metric"><i class="bi bi-people-fill"></i> K-Means</span>
+      </div>
+      <canvas id="segChart" height="160"></canvas>
+      <div id="seg-table" style="margin-top:16px;">
+        {% for seg in seg_summary %}
+        <div class="seg-row">
+          <span class="badge-segment
+            {% if 'Champion' in seg.segment_name %}seg-champions
+            {% elif 'Loyal' in seg.segment_name %}seg-loyal
+            {% elif 'Risk' in seg.segment_name %}seg-at-risk
+            {% else %}seg-lost{% endif %}">
+            {{ seg.segment_name }}
+          </span>
+          <div class="seg-bar-wrap">
+            <div class="seg-bar" style="width:{{ seg.count }}%;
+              background:{% if 'Champion' in seg.segment_name %}var(--accent-green)
+              {% elif 'Loyal' in seg.segment_name %}var(--accent-cyan)
+              {% elif 'Risk' in seg.segment_name %}var(--accent-gold)
+              {% else %}var(--accent-red){% endif %}">
+            </div>
+          </div>
+          <span style="font-size:.78rem;color:var(--text-muted);">{{ seg.count }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- ANOMALY DETECTION -->
+  {% if anomaly_json %}
+  <div class="card-glass" style="margin-bottom:20px;">
+    <div class="chart-header">
+      <div>
+        <div class="chart-title">Anomaly Detection</div>
+        <div class="chart-subtitle">Isolation Forest — unusual sales months</div>
+      </div>
+      <span class="ml-metric"><i class="bi bi-exclamation-diamond-fill"></i> Isolation Forest</span>
+    </div>
+    <canvas id="anomalyChart" height="90"></canvas>
+    <div id="anomaly-alerts" style="margin-top:14px;"></div>
+  </div>
+  {% endif %}
+</div>
+
+{% endif %} {# end if no_data #}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// ── Chart.js global defaults ──
+Chart.defaults.color = '#7a9abf';
+Chart.defaults.borderColor = 'rgba(0,229,255,0.08)';
+Chart.defaults.font.family = "'DM Sans', sans-serif";
+
+const COLORS = {
+  cyan:   '#00e5ff',
+  gold:   '#ffc936',
+  green:  '#00e676',
+  red:    '#ff5252',
+  purple: '#c084fc',
+  orange: '#ff9a3c',
+};
+const PALETTE = [COLORS.cyan, COLORS.gold, COLORS.green, COLORS.purple, COLORS.orange, COLORS.red,
+                 '#40c4ff','#b9f6ca','#ffe57f','#ea80fc','#ff9e80'];
+
+{% if trend_json %}
+// ── TREND CHART ──
+(function(){
+  const data = {{ trend_json|safe }};
+  const ctx  = document.getElementById('trendChart').getContext('2d');
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: data.labels,
+      datasets: [
+        {
+          label: 'Sales',
+          data: data.sales,
+          borderColor: COLORS.cyan,
+          backgroundColor: 'rgba(0,229,255,.06)',
+          tension: 0.4, fill: true, pointRadius: 3,
+          pointBackgroundColor: COLORS.cyan,
+        },
+        {
+          label: 'Profit',
+          data: data.profit,
+          borderColor: COLORS.green,
+          backgroundColor: 'rgba(0,230,118,.04)',
+          tension: 0.4, fill: true, pointRadius: 3,
+          pointBackgroundColor: COLORS.green,
+          borderDash: [4,4],
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      plugins: { legend: { position: 'top' } },
+      scales: {
+        x: { grid: { color: 'rgba(0,229,255,.05)' }, ticks: { maxTicksLimit: 8 } },
+        y: { grid: { color: 'rgba(0,229,255,.05)' }, ticks: { callback: v => '$'+v.toLocaleString() } }
+      }
+    }
+  });
+})();
+{% endif %}
+
+{% if cat_dist_json %}
+// ── CATEGORY PIE ──
+(function(){
+  const data = {{ cat_dist_json|safe }};
+  new Chart(document.getElementById('catChart').getContext('2d'), {
+    type: 'doughnut',
+    data: {
+      labels: data.labels,
+      datasets: [{ data: data.sales, backgroundColor: PALETTE, borderWidth: 0, hoverOffset: 6 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      cutout: '65%',
+      plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, padding: 12 } } }
+    }
+  });
+})();
+{% endif %}
+
+{% if top_prods_json %}
+// ── TOP PRODUCTS BAR ──
+(function(){
+  const data = {{ top_prods_json|safe }};
+  new Chart(document.getElementById('prodChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: data.labels.map(l => l.length > 30 ? l.slice(0,30)+'…' : l),
+      datasets: [{
+        label: 'Sales',
+        data: data.sales,
+        backgroundColor: data.sales.map((_, i) =>
+          `hsl(${190 + i*12}, 100%, ${55 - i*2}%)`
+        ),
+        borderRadius: 6, borderSkipped: false,
+      }]
+    },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: 'rgba(0,229,255,.05)' }, ticks: { callback: v => '$'+v.toLocaleString() } },
+        y: { grid: { display: false }, ticks: { font: { size: 11 } } }
+      }
+    }
+  });
+})();
+{% endif %}
+
+{% if region_json %}
+// ── REGION BAR ──
+(function(){
+  const data = {{ region_json|safe }};
+  new Chart(document.getElementById('regionChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: data.labels,
+      datasets: [{
+        label: 'Sales',
+        data: data.sales,
+        backgroundColor: COLORS.gold,
+        borderRadius: 6,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false } },
+        y: { grid: { color: 'rgba(0,229,255,.05)' }, ticks: { callback: v => '$'+v.toLocaleString() } }
+      }
+    }
+  });
+})();
+{% endif %}
+
+{% if forecast_json %}
+// ── FORECAST CHART ──
+(function(){
+  const data = {{ forecast_json|safe }};
+  if (!data.labels_actual) return;
+  const allLabels   = [...data.labels_actual, ...data.labels_future];
+  const actualFull  = [...data.actual_sales,   ...new Array(data.labels_future.length).fill(null)];
+  const fittedFull  = [...data.fitted,          ...new Array(data.labels_future.length).fill(null)];
+  const predFull    = [...new Array(data.labels_actual.length).fill(null), ...data.predicted_sales];
+
+  // Connect last actual to first predicted
+  predFull[data.labels_actual.length - 1] = data.actual_sales[data.actual_sales.length - 1];
+
+  new Chart(document.getElementById('forecastChart').getContext('2d'), {
+    type: 'line',
+    data: {
+      labels: allLabels,
+      datasets: [
+        { label: 'Actual',    data: actualFull, borderColor: COLORS.cyan,  tension: 0.4, pointRadius: 2, borderWidth: 2 },
+        { label: 'Fitted',    data: fittedFull, borderColor: COLORS.green, tension: 0.4, pointRadius: 0, borderDash: [4,4], borderWidth: 1.5 },
+        {
+          label: 'Forecast',  data: predFull,
+          borderColor: COLORS.gold, backgroundColor: 'rgba(255,201,54,.08)',
+          tension: 0.4, pointRadius: 3, fill: true, borderDash: [6,3], borderWidth: 2,
+          pointBackgroundColor: COLORS.gold,
+        },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      plugins: { legend: { position: 'top' } },
+      scales: {
+        x: { grid: { color: 'rgba(0,229,255,.05)' }, ticks: { maxTicksLimit: 10 } },
+        y: { grid: { color: 'rgba(0,229,255,.05)' }, ticks: { callback: v => '$'+v.toLocaleString() } }
+      }
+    }
+  });
+})();
+{% endif %}
+
+{% if seg_json %}
+// ── SEGMENTATION DOUGHNUT ──
+(function(){
+  const data = {{ seg_json|safe }};
+  if (!data.segments || !data.segments.length) return;
+  const labels = data.segments.map(s => s.segment_name);
+  const counts = data.segments.map(s => s.count);
+  new Chart(document.getElementById('segChart').getContext('2d'), {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{ data: counts,
+        backgroundColor: [COLORS.green, COLORS.cyan, COLORS.gold, COLORS.red],
+        borderWidth: 0, hoverOffset: 6
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      cutout: '60%',
+      plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, padding: 12 } } }
+    }
+  });
+})();
+{% endif %}
+
+{% if anomaly_json %}
+// ── ANOMALY CHART ──
+(function(){
+  const data = {{ anomaly_json|safe }};
+  if (!data.labels) return;
+
+  const anomalySet = new Set((data.anomalies || []).map(a => a.month));
+  const pointColors = data.labels.map(l => anomalySet.has(l) ? COLORS.red : COLORS.cyan);
+  const pointSizes  = data.labels.map(l => anomalySet.has(l) ? 8 : 3);
+
+  new Chart(document.getElementById('anomalyChart').getContext('2d'), {
+    type: 'line',
+    data: {
+      labels: data.labels,
+      datasets: [{
+        label: 'Monthly Sales',
+        data: data.sales,
+        borderColor: COLORS.cyan,
+        backgroundColor: 'rgba(0,229,255,.05)',
+        fill: true, tension: 0.4,
+        pointBackgroundColor: pointColors,
+        pointRadius: pointSizes,
+        pointBorderColor: pointColors,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: 'rgba(0,229,255,.05)' }, ticks: { maxTicksLimit: 12 } },
+        y: { grid: { color: 'rgba(0,229,255,.05)' }, ticks: { callback: v => '$'+v.toLocaleString() } }
+      }
+    }
+  });
+
+  // Anomaly alerts
+  const container = document.getElementById('anomaly-alerts');
+  if (data.anomalies && data.anomalies.length) {
+    data.anomalies.forEach(a => {
+      container.innerHTML += `
+        <div class="alert-anomaly mb-2">
+          <i class="bi bi-exclamation-triangle-fill"></i>
+          Anomalous sales detected in <strong>${a.month}</strong> — $${Number(a.sales).toLocaleString()}
+        </div>`;
+    });
+  } else {
+    container.innerHTML = '<p style="color:var(--accent-green);font-size:.83rem;"><i class="bi bi-check-circle-fill me-1"></i>No anomalies detected in the selected period.</p>';
+  }
+})();
+{% endif %}
+</script>
+{% endblock %}

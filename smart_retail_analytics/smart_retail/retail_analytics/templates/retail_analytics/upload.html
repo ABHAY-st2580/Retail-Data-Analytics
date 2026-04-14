@@ -1,0 +1,191 @@
+{% extends 'retail_analytics/base.html' %}
+{% block title %}Upload Dataset — SmartRetail Analytics{% endblock %}
+{% block page_title %}Upload Dataset{% endblock %}
+
+{% block extra_head %}
+<style>
+  .upload-zone {
+    border: 2px dashed rgba(0,229,255,.25);
+    border-radius: 16px; padding: 48px 32px;
+    text-align: center; cursor: pointer;
+    transition: var(--transition);
+    background: rgba(0,229,255,.02);
+  }
+  .upload-zone:hover, .upload-zone.dragover {
+    border-color: var(--accent-cyan);
+    background: rgba(0,229,255,.06);
+  }
+  .upload-icon { font-size: 3rem; color: rgba(0,229,255,.4); margin-bottom: 14px; }
+  .upload-hint { color: var(--text-muted); font-size: .85rem; margin-top: 8px; }
+  .selected-file {
+    background: rgba(0,230,118,.08);
+    border: 1px solid rgba(0,230,118,.25);
+    border-radius: 10px; padding: 12px 16px;
+    display: flex; align-items: center; gap: 12px;
+    margin-top: 14px; font-size: .85rem;
+  }
+  .schema-table td, .schema-table th { padding: 8px 12px; font-size: .82rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <!-- UPLOAD FORM -->
+  <div class="col-lg-6">
+    <div class="card-glass">
+      <h5 style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:20px;">
+        <i class="bi bi-cloud-arrow-up-fill me-2" style="color:var(--accent-cyan)"></i>
+        Upload Retail Dataset
+      </h5>
+      <form method="post" enctype="multipart/form-data" id="upload-form">
+        {% csrf_token %}
+        <div class="mb-3">
+          <label class="form-label">Dataset Name</label>
+          {{ form.name }}
+        </div>
+        <div class="mb-3">
+          <label class="form-label">CSV File</label>
+          <div class="upload-zone" id="drop-zone" onclick="document.getElementById('id_file').click()">
+            <div class="upload-icon"><i class="bi bi-file-earmark-spreadsheet"></i></div>
+            <div style="font-weight:600;">Drop CSV here or click to browse</div>
+            <div class="upload-hint">Supports: .csv · Max 50 MB</div>
+          </div>
+          <div style="display:none;">{{ form.file }}</div>
+          <div id="file-preview"></div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Notes (optional)</label>
+          {{ form.notes }}
+        </div>
+        <button type="submit" class="btn-accent btn w-100" id="upload-btn">
+          <i class="bi bi-cpu me-2"></i>Upload & Process Data
+        </button>
+      </form>
+      <div id="progress-wrap" style="display:none;margin-top:16px;">
+        <div style="font-size:.82rem;color:var(--text-muted);margin-bottom:8px;">Processing dataset…</div>
+        <div style="height:6px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden;">
+          <div id="progress-bar" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent-cyan),var(--accent-purple));border-radius:3px;transition:width .3s;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SAMPLE SCHEMA + EXISTING DATASETS -->
+  <div class="col-lg-6">
+    <div class="card-glass mb-4">
+      <h6 style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:14px;">
+        <i class="bi bi-table me-2" style="color:var(--accent-gold)"></i>Expected CSV Format
+      </h6>
+      <p style="font-size:.82rem;color:var(--text-muted);margin-bottom:12px;">
+        Column names are auto-detected. Below are the recognised fields:
+      </p>
+      <div style="overflow-x:auto;">
+        <table class="table-dark-custom schema-table">
+          <thead><tr><th>Column</th><th>Type</th><th>Example</th></tr></thead>
+          <tbody>
+            <tr><td>Order ID</td><td><span style="color:var(--accent-cyan)">string</span></td><td>CA-2023-152156</td></tr>
+            <tr><td>Order Date</td><td><span style="color:var(--accent-cyan)">date</span></td><td>2023-11-08</td></tr>
+            <tr><td>Customer Name</td><td><span style="color:var(--accent-cyan)">string</span></td><td>John Smith</td></tr>
+            <tr><td>Segment</td><td><span style="color:var(--accent-cyan)">string</span></td><td>Consumer</td></tr>
+            <tr><td>Region</td><td><span style="color:var(--accent-cyan)">string</span></td><td>West</td></tr>
+            <tr><td>Category</td><td><span style="color:var(--accent-cyan)">string</span></td><td>Technology</td></tr>
+            <tr><td>Product Name</td><td><span style="color:var(--accent-cyan)">string</span></td><td>Laptop Pro 15</td></tr>
+            <tr><td>Sales</td><td><span style="color:var(--accent-gold)">float</span></td><td>261.96</td></tr>
+            <tr><td>Quantity</td><td><span style="color:var(--accent-gold)">int</span></td><td>2</td></tr>
+            <tr><td>Discount</td><td><span style="color:var(--accent-gold)">float</span></td><td>0.2</td></tr>
+            <tr><td>Profit</td><td><span style="color:var(--accent-gold)">float</span></td><td>41.91</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="margin-top:12px;padding:10px 14px;background:rgba(255,201,54,.06);border:1px solid rgba(255,201,54,.15);border-radius:8px;font-size:.78rem;color:var(--text-muted);">
+        <i class="bi bi-info-circle-fill me-1" style="color:var(--accent-gold)"></i>
+        Works with the Superstore dataset and similar retail CSVs. Missing columns default to 0 / "Unknown".
+      </div>
+    </div>
+
+    <!-- EXISTING DATASETS -->
+    {% if datasets %}
+    <div class="card-glass">
+      <h6 style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:14px;">
+        <i class="bi bi-database-fill me-2" style="color:var(--accent-purple)"></i>
+        Your Datasets ({{ datasets|length }})
+      </h6>
+      {% for ds in datasets %}
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.04);">
+        <div>
+          <div style="font-weight:600;font-size:.88rem;">{{ ds.name }}</div>
+          <div style="font-size:.73rem;color:var(--text-muted);">
+            {{ ds.row_count }} rows · {{ ds.uploaded_at|date:"M d, Y" }}
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span style="font-size:.7rem;padding:3px 10px;border-radius:50px;
+            background:{% if ds.status == 'ready' %}rgba(0,230,118,.15){% elif ds.status == 'error' %}rgba(255,82,82,.15){% else %}rgba(255,201,54,.15){% endif %};
+            color:{% if ds.status == 'ready' %}var(--accent-green){% elif ds.status == 'error' %}var(--accent-red){% else %}var(--accent-gold){% endif %};">
+            {{ ds.status|upper }}
+          </span>
+          <a href="{% url 'delete_dataset' ds.id %}"
+             onclick="return confirm('Delete {{ ds.name }}?')"
+             style="color:var(--accent-red);font-size:.85rem;text-decoration:none;">
+            <i class="bi bi-trash3"></i>
+          </a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const dropZone  = document.getElementById('drop-zone');
+const fileInput = document.getElementById('id_file');
+const preview   = document.getElementById('file-preview');
+const form      = document.getElementById('upload-form');
+const uploadBtn = document.getElementById('upload-btn');
+const progressWrap = document.getElementById('progress-wrap');
+const progressBar  = document.getElementById('progress-bar');
+
+fileInput.addEventListener('change', () => showFile(fileInput.files[0]));
+
+function showFile(file) {
+  if (!file) return;
+  preview.innerHTML = `
+    <div class="selected-file">
+      <i class="bi bi-file-earmark-check-fill" style="color:var(--accent-green);font-size:1.2rem;"></i>
+      <div>
+        <div style="font-weight:600;">${file.name}</div>
+        <div style="font-size:.72rem;color:var(--text-muted);">${(file.size/1024/1024).toFixed(2)} MB</div>
+      </div>
+    </div>`;
+}
+
+// Drag-and-drop
+['dragover','dragleave','drop'].forEach(ev => {
+  dropZone.addEventListener(ev, e => {
+    e.preventDefault();
+    if (ev === 'dragover') dropZone.classList.add('dragover');
+    else dropZone.classList.remove('dragover');
+    if (ev === 'drop') {
+      fileInput.files = e.dataTransfer.files;
+      showFile(e.dataTransfer.files[0]);
+    }
+  });
+});
+
+// Progress animation on submit
+form.addEventListener('submit', () => {
+  uploadBtn.disabled = true;
+  uploadBtn.innerHTML = '<i class="bi bi-cpu me-2"></i>Processing…';
+  progressWrap.style.display = 'block';
+  let w = 0;
+  const iv = setInterval(() => {
+    w = Math.min(w + Math.random() * 12, 90);
+    progressBar.style.width = w + '%';
+    if (w >= 90) clearInterval(iv);
+  }, 300);
+});
+</script>
+{% endblock %}

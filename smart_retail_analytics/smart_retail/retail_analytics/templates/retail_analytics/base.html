@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}SmartRetail Analytics{% endblock %}</title>
+
+  <!-- Google Fonts: Syne (display) + DM Sans (body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+  <!-- Bootstrap 5 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css">
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.1/font/bootstrap-icons.min.css">
+  <!-- Chart.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+
+  <style>
+    :root {
+      --bg-deep:      #050d1a;
+      --bg-card:      #0d1b2e;
+      --bg-card2:     #0f2040;
+      --accent-cyan:  #00e5ff;
+      --accent-gold:  #ffc936;
+      --accent-green: #00e676;
+      --accent-red:   #ff5252;
+      --accent-purple:#c084fc;
+      --text-primary: #e8f0fe;
+      --text-muted:   #7a9abf;
+      --border:       rgba(0,229,255,.12);
+      --glow-cyan:    0 0 20px rgba(0,229,255,.25);
+      --glow-gold:    0 0 20px rgba(255,201,54,.25);
+      --radius:       14px;
+      --transition:   .25s cubic-bezier(.4,0,.2,1);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg-deep);
+      color: var(--text-primary);
+      min-height: 100vh;
+    }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      position: fixed; top: 0; left: 0; height: 100vh; width: 240px;
+      background: linear-gradient(180deg, #081525 0%, #040c18 100%);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      z-index: 1000; transition: var(--transition);
+      overflow: hidden;
+    }
+    .sidebar-brand {
+      padding: 24px 20px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-brand h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.2rem; font-weight: 800;
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      letter-spacing: -.5px;
+    }
+    .sidebar-brand p { font-size: .7rem; color: var(--text-muted); margin-top: 2px; }
+    .sidebar-nav { flex: 1; padding: 16px 12px; overflow-y: auto; }
+    .nav-section-label {
+      font-size: .65rem; font-weight: 600; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 1.5px;
+      padding: 12px 10px 6px;
+    }
+    .sidebar-nav .nav-link {
+      color: var(--text-muted); border-radius: 10px;
+      padding: 10px 14px; margin-bottom: 2px;
+      display: flex; align-items: center; gap: 10px;
+      font-size: .875rem; font-weight: 500;
+      transition: var(--transition); text-decoration: none;
+    }
+    .sidebar-nav .nav-link i { font-size: 1.05rem; width: 20px; text-align: center; }
+    .sidebar-nav .nav-link:hover,
+    .sidebar-nav .nav-link.active {
+      background: rgba(0,229,255,.08);
+      color: var(--accent-cyan);
+    }
+    .sidebar-nav .nav-link.active { border-left: 3px solid var(--accent-cyan); }
+    .sidebar-footer {
+      padding: 16px;
+      border-top: 1px solid var(--border);
+      font-size: .8rem; color: var(--text-muted);
+    }
+    .user-badge {
+      display: flex; align-items: center; gap: 10px;
+      background: rgba(255,255,255,.04);
+      border-radius: 10px; padding: 10px 12px;
+    }
+    .user-avatar {
+      width: 32px; height: 32px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: .8rem; color: #fff;
+      flex-shrink: 0;
+    }
+
+    /* ── TOPBAR ── */
+    .topbar {
+      position: fixed; top: 0; left: 240px; right: 0; height: 64px;
+      background: rgba(5,13,26,.9); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 28px; z-index: 999;
+    }
+    .topbar-title {
+      font-family: 'Syne', sans-serif; font-size: 1.15rem; font-weight: 700;
+    }
+    .topbar-actions { display: flex; align-items: center; gap: 12px; }
+
+    /* ── MAIN CONTENT ── */
+    .main-content {
+      margin-left: 240px; padding-top: 64px; min-height: 100vh;
+    }
+    .page-body { padding: 28px; }
+
+    /* ── CARDS ── */
+    .card-glass {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      transition: var(--transition);
+    }
+    .card-glass:hover {
+      border-color: rgba(0,229,255,.25);
+      box-shadow: var(--glow-cyan);
+      transform: translateY(-2px);
+    }
+
+    /* ── KPI CARDS ── */
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      position: relative; overflow: hidden;
+      transition: var(--transition);
+    }
+    .kpi-card::before {
+      content: ''; position: absolute; top: 0; left: 0;
+      width: 4px; height: 100%;
+      background: var(--kpi-accent, var(--accent-cyan));
+    }
+    .kpi-card:hover {
+      border-color: rgba(0,229,255,.25);
+      transform: translateY(-3px);
+      box-shadow: var(--glow-cyan);
+    }
+    .kpi-label  { font-size: .75rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
+    .kpi-value  { font-family: 'Syne', sans-serif; font-size: 1.9rem; font-weight: 800; margin: 6px 0 2px; color: var(--text-primary); }
+    .kpi-change { font-size: .78rem; color: var(--accent-green); }
+    .kpi-icon   {
+      position: absolute; top: 18px; right: 20px;
+      font-size: 1.5rem; opacity: .15;
+      color: var(--kpi-accent, var(--accent-cyan));
+    }
+
+    /* ── INSIGHT PILLS ── */
+    .insight-pill {
+      background: rgba(0,229,255,.06);
+      border: 1px solid rgba(0,229,255,.15);
+      border-radius: 50px; padding: 8px 16px;
+      font-size: .82rem; color: var(--text-primary);
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 8px;
+    }
+    .insight-pill i { color: var(--accent-cyan); flex-shrink: 0; }
+
+    /* ── CHART CONTAINERS ── */
+    .chart-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .chart-title {
+      font-family: 'Syne', sans-serif; font-size: .95rem; font-weight: 700;
+    }
+    .chart-subtitle { font-size: .75rem; color: var(--text-muted); margin-top: 2px; }
+
+    /* ── BADGE STYLES ── */
+    .badge-segment {
+      padding: 4px 10px; border-radius: 50px;
+      font-size: .72rem; font-weight: 600;
+    }
+    .seg-champions   { background: rgba(0,230,118,.15); color: var(--accent-green); }
+    .seg-loyal       { background: rgba(0,229,255,.15); color: var(--accent-cyan); }
+    .seg-at-risk     { background: rgba(255,201,54,.15); color: var(--accent-gold); }
+    .seg-lost        { background: rgba(255,82,82,.15);  color: var(--accent-red); }
+
+    /* ── ALERTS ── */
+    .alert-anomaly {
+      background: rgba(255,82,82,.08);
+      border: 1px solid rgba(255,82,82,.25);
+      border-radius: 10px; padding: 12px 16px;
+      font-size: .83rem; color: #ff8a80;
+      display: flex; align-items: center; gap: 10px;
+    }
+
+    /* ── ML METRIC PILL ── */
+    .ml-metric {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(192,132,252,.1);
+      border: 1px solid rgba(192,132,252,.2);
+      border-radius: 50px; padding: 4px 12px;
+      font-size: .75rem; color: var(--accent-purple);
+      font-weight: 600;
+    }
+
+    /* ── BUTTONS ── */
+    .btn-accent {
+      background: linear-gradient(135deg, var(--accent-cyan), #0077b6);
+      color: #050d1a; font-weight: 600; border: none;
+      border-radius: 10px; padding: 9px 20px;
+      transition: var(--transition); font-size: .875rem;
+    }
+    .btn-accent:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .btn-outline-subtle {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 10px; padding: 8px 16px;
+      font-size: .825rem; transition: var(--transition);
+    }
+    .btn-outline-subtle:hover { border-color: var(--accent-cyan); color: var(--accent-cyan); }
+
+    /* ── FORM CONTROLS ── */
+    .form-control, .form-select {
+      background: rgba(255,255,255,.04);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      border-radius: 10px;
+    }
+    .form-control:focus, .form-select:focus {
+      background: rgba(255,255,255,.06);
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 0 3px rgba(0,229,255,.12);
+      color: var(--text-primary);
+    }
+    .form-select option { background: var(--bg-card); }
+    .form-label { font-size: .8rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .5px; }
+
+    /* ── MESSAGES ── */
+    .messages-container { position: fixed; top: 72px; right: 20px; z-index: 9999; max-width: 380px; }
+    .toast-msg {
+      background: var(--bg-card2);
+      border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px 18px;
+      display: flex; align-items: flex-start; gap: 12px;
+      margin-bottom: 8px; animation: slideIn .3s ease;
+      font-size: .85rem;
+    }
+    @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } }
+    .toast-msg.success i { color: var(--accent-green); }
+    .toast-msg.error   i { color: var(--accent-red); }
+    .toast-msg.info    i { color: var(--accent-cyan); }
+    .toast-msg.warning i { color: var(--accent-gold); }
+
+    /* ── TABLE ── */
+    .table-dark-custom {
+      width: 100%; border-collapse: collapse; font-size: .83rem;
+    }
+    .table-dark-custom th {
+      background: rgba(0,229,255,.06);
+      color: var(--text-muted); font-weight: 600; font-size: .72rem;
+      text-transform: uppercase; letter-spacing: .8px;
+      padding: 10px 14px; border-bottom: 1px solid var(--border);
+    }
+    .table-dark-custom td {
+      padding: 10px 14px;
+      border-bottom: 1px solid rgba(255,255,255,.04);
+      color: var(--text-primary);
+    }
+    .table-dark-custom tr:hover td { background: rgba(0,229,255,.03); }
+
+    /* ── SCROLLBAR ── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(0,229,255,.2); border-radius: 3px; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 768px) {
+      .sidebar { transform: translateX(-100%); }
+      .topbar  { left: 0; }
+      .main-content { margin-left: 0; }
+    }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+{% if user.is_authenticated %}
+<!-- ── SIDEBAR ── -->
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <h1>⬡ SmartRetail</h1>
+    <p>Analytics Platform</p>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">Main</div>
+    <a href="{% url 'dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+      <i class="bi bi-grid-1x2-fill"></i> Dashboard
+    </a>
+    <a href="{% url 'upload' %}" class="nav-link {% if request.resolver_match.url_name == 'upload' %}active{% endif %}">
+      <i class="bi bi-cloud-arrow-up-fill"></i> Upload Data
+    </a>
+    <a href="{% url 'datasets' %}" class="nav-link {% if request.resolver_match.url_name == 'datasets' %}active{% endif %}">
+      <i class="bi bi-database-fill"></i> Datasets
+    </a>
+    <div class="nav-section-label">Intelligence</div>
+    <a href="{% url 'dashboard' %}#ml-section" class="nav-link">
+      <i class="bi bi-cpu-fill"></i> ML Predictions
+    </a>
+    <a href="{% url 'dashboard' %}#insights-section" class="nav-link">
+      <i class="bi bi-lightbulb-fill"></i> Insights
+    </a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="user-badge">
+      <div class="user-avatar">{{ user.username|first|upper }}</div>
+      <div>
+        <div style="font-weight:600;font-size:.8rem;color:var(--text-primary);">{{ user.username }}</div>
+        <a href="{% url 'logout' %}" style="font-size:.7rem;color:var(--text-muted);">Sign out</a>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- ── TOPBAR ── -->
+<header class="topbar">
+  <div class="topbar-title">{% block page_title %}Dashboard{% endblock %}</div>
+  <div class="topbar-actions">
+    {% block topbar_actions %}{% endblock %}
+    <a href="{% url 'logout' %}" class="btn-outline-subtle btn" style="font-size:.8rem;">
+      <i class="bi bi-box-arrow-right me-1"></i>Logout
+    </a>
+  </div>
+</header>
+{% endif %}
+
+<!-- ── MESSAGES ── -->
+{% if messages %}
+<div class="messages-container">
+  {% for msg in messages %}
+  <div class="toast-msg {{ msg.tags }}">
+    <i class="bi bi-{% if 'success' in msg.tags %}check-circle-fill{% elif 'error' in msg.tags %}x-circle-fill{% elif 'warning' in msg.tags %}exclamation-triangle-fill{% else %}info-circle-fill{% endif %}"></i>
+    <span>{{ msg }}</span>
+  </div>
+  {% endfor %}
+</div>
+<script>setTimeout(() => document.querySelectorAll('.toast-msg').forEach(el => el.remove()), 5000);</script>
+{% endif %}
+
+<!-- ── MAIN ── -->
+{% if user.is_authenticated %}
+<main class="main-content">
+  <div class="page-body">
+    {% block content %}{% endblock %}
+  </div>
+</main>
+{% else %}
+{% block auth_content %}{% endblock %}
+{% endif %}
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

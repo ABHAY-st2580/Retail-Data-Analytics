@@ -1,0 +1,20 @@
+# ── Web Framework ──
+Django==4.2.7
+mysqlclient==2.2.0       # MySQL connector (use PyMySQL if mysqlclient fails)
+
+# ── Data Science ──
+pandas==2.1.3
+numpy==1.26.2
+
+# ── Machine Learning ──
+scikit-learn==1.3.2
+
+# ── PDF Export (optional but recommended) ──
+reportlab==4.0.7
+
+# ── Utilities ──
+python-dateutil==2.8.2
+Pillow==10.1.0            # Image handling
+
+# ── Development / Testing ──
+# django-debug-toolbar==4.2.0

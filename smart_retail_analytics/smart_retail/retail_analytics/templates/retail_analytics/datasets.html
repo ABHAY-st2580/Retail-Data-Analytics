@@ -1,0 +1,67 @@
+{% extends 'retail_analytics/base.html' %}
+{% block title %}Datasets — SmartRetail Analytics{% endblock %}
+{% block page_title %}Datasets{% endblock %}
+{% block topbar_actions %}
+<a href="{% url 'upload' %}" class="btn-accent btn"><i class="bi bi-plus-lg me-1"></i>Upload New</a>
+{% endblock %}
+
+{% block content %}
+{% if datasets %}
+<div class="card-glass">
+  <table class="table-dark-custom" style="width:100%;">
+    <thead>
+      <tr>
+        <th>Name</th><th>Rows</th><th>Date Range</th>
+        <th>Status</th><th>Uploaded</th><th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for ds in datasets %}
+      <tr>
+        <td>
+          <div style="font-weight:600;">{{ ds.name }}</div>
+          <div style="font-size:.72rem;color:var(--text-muted);">{{ ds.column_count }} columns</div>
+        </td>
+        <td>{{ ds.row_count|default:"—" }}</td>
+        <td style="font-size:.8rem;color:var(--text-muted);">
+          {% if ds.date_range_start %}{{ ds.date_range_start }} → {{ ds.date_range_end }}{% else %}—{% endif %}
+        </td>
+        <td>
+          <span style="font-size:.7rem;padding:3px 10px;border-radius:50px;
+            background:{% if ds.status == 'ready' %}rgba(0,230,118,.15){% elif ds.status == 'error' %}rgba(255,82,82,.15){% else %}rgba(255,201,54,.15){% endif %};
+            color:{% if ds.status == 'ready' %}var(--accent-green){% elif ds.status == 'error' %}var(--accent-red){% else %}var(--accent-gold){% endif %};">
+            {{ ds.status|upper }}
+          </span>
+        </td>
+        <td style="font-size:.8rem;color:var(--text-muted);">{{ ds.uploaded_at|date:"M d, Y H:i" }}</td>
+        <td>
+          <div class="d-flex gap-2">
+            {% if ds.status == 'ready' %}
+            <a href="{% url 'dashboard' %}?dataset_id={{ ds.id }}" class="btn-outline-subtle btn" style="padding:5px 12px;font-size:.78rem;">
+              <i class="bi bi-bar-chart-fill me-1"></i>View
+            </a>
+            <a href="{% url 'export_csv' ds.id %}" class="btn-outline-subtle btn" style="padding:5px 12px;font-size:.78rem;">
+              <i class="bi bi-download me-1"></i>CSV
+            </a>
+            {% endif %}
+            <a href="{% url 'delete_dataset' ds.id %}"
+               onclick="return confirm('Delete {{ ds.name }}? This cannot be undone.')"
+               class="btn btn-outline-subtle" style="padding:5px 12px;font-size:.78rem;color:var(--accent-red);border-color:rgba(255,82,82,.2);">
+              <i class="bi bi-trash3"></i>
+            </a>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty-state" style="text-align:center;padding:80px 40px;background:var(--bg-card);border:1px dashed rgba(0,229,255,.2);border-radius:20px;">
+  <i class="bi bi-database" style="font-size:4rem;color:rgba(0,229,255,.25);display:block;margin-bottom:20px;"></i>
+  <h3 style="font-family:'Syne',sans-serif;margin-bottom:10px;">No datasets yet</h3>
+  <p style="color:var(--text-muted);margin-bottom:24px;">Upload your first retail CSV to get started.</p>
+  <a href="{% url 'upload' %}" class="btn-accent btn"><i class="bi bi-cloud-arrow-up me-2"></i>Upload Dataset</a>
+</div>
+{% endif %}
+{% endblock %}

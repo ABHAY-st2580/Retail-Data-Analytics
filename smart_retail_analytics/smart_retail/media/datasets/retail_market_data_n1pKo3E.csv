@@ -1,0 +1,16 @@
+Order ID,Order Date,Customer Name,Segment,Region,Category,Product Name,Sales,Quantity,Discount,Profit
+CA-2023-100001,2023-01-05,John Smith,Consumer,West,Technology,Laptop Pro 15,1200.5,1,0.1,200.3
+CA-2023-100002,2023-01-06,Alice Johnson,Corporate,East,Furniture,Office Chair,350.0,2,0.05,75.0
+CA-2023-100003,2023-01-07,Michael Brown,Home Office,South,Office Supplies,Notebook Pack,45.99,5,0.0,10.5
+CA-2023-100004,2023-01-08,Emily Davis,Consumer,North,Technology,Wireless Mouse,25.5,3,0.15,5.2
+CA-2023-100005,2023-01-09,David Wilson,Corporate,West,Furniture,Standing Desk,650.0,1,0.2,120.0
+CA-2023-100006,2023-01-10,Sophia Martinez,Consumer,East,Technology,Smartphone X,899.99,1,0.05,150.0
+CA-2023-100007,2023-01-11,James Anderson,Home Office,South,Office Supplies,Printer Paper,60.0,10,0.1,12.0
+CA-2023-100008,2023-01-12,Olivia Thomas,Corporate,North,Furniture,Bookshelf,180.75,2,0.08,30.0
+CA-2023-100009,2023-01-13,William Taylor,Consumer,West,Technology,Tablet S,450.0,1,0.12,80.0
+CA-2023-100010,2023-01-14,Isabella Moore,Home Office,East,Office Supplies,Desk Organizer,22.99,4,0.0,6.5
+CA-2023-100011,2023-01-15,Daniel Jackson,Corporate,South,Furniture,Cabinet,300.0,1,0.18,55.0
+CA-2023-100012,2023-01-16,Mia White,Consumer,North,Technology,Bluetooth Speaker,75.0,2,0.1,15.0
+CA-2023-100013,2023-01-17,Noah Harris,Home Office,West,Office Supplies,Stapler Set,18.5,3,0.05,4.2
+CA-2023-100014,2023-01-18,Ava Martin,Corporate,East,Furniture,Conference Table,1200.0,1,0.25,220.0
+CA-2023-100015,2023-01-19,Ethan Thompson,Consumer,South,Technology,Monitor HD,300.0,2,0.1,60.0
